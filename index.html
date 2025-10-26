@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Calculadora Solar Fotovoltaica</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/png" href="favicon.ico" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/alpinejs" defer></script>
+    <link
+      href="https://fonts.googleapis.com/icon?family=Material+Icons"
+      rel="stylesheet"
+    />
+    <style>
+      /* Estilos personalizados para las fórmulas */
+      .formula-box {
+        background-color: #ebf8ff; /* blue-50 */
+        border-left: 4px solid #3182ce; /* blue-600 */
+        padding: 1rem;
+        border-radius: 0.25rem;
+        margin-bottom: 1rem;
+        font-family: monospace;
+        overflow-x: auto;
+      }
+      .fraction {
+        display: inline-block;
+        vertical-align: middle;
+        text-align: center;
+        margin: 0 0.5em;
+      }
+      .numerator {
+        border-bottom: 1px solid #333;
+        padding-bottom: 2px;
+        display: block;
+      }
+      .denominator {
+        padding-top: 2px;
+        display: block;
+      }
+    </style>
+  </head>
+  <body class="bg-gray-50 p-4 md:p-8" x-data="solarCalculator()">
+    <h1 class="text-3xl font-extrabold text-blue-700 mb-6 text-center">
+      ☀️ Calculadora Solar Fotovoltaica
+    </h1>
+
+    <div class="max-w-5xl mx-auto bg-white shadow-2xl rounded-xl p-6 md:p-10">
+      <section class="mb-10 p-4 border rounded-lg bg-gray-50">
+        <h2 class="text-2xl font-bold text-gray-700 mb-5 flex items-center">
+          <span class="material-icons text-green-600 mr-2">settings</span
+          >Parámetros del Sistema
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div>
+            <label
+              for="voltajeSistema"
+              class="block text-sm font-medium text-gray-700"
+              >Voltaje Sistema (V)</label
+            >
+            <select
+              x-model.number="voltajeSistema"
+              id="voltajeSistema"
+              class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
+            >
+              <option value="12">12V</option>
+              <option value="24">24V</option>
+              <option value="48">48V</option>
+            </select>
+          </div>
+          <div>
+            <label
+              for="diasAutonomia"
+              class="block text-sm font-medium text-gray-700"
+              >Días de Autonomía</label
+            >
+            <input
+              type="number"
+              x-model.number="diasAutonomia"
+              id="diasAutonomia"
+              min="1"
+              class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
+              placeholder="2"
+            />
+          </div>
+          <div>
+            <label for="hsp" class="block text-sm font-medium text-gray-700"
+              >HSP (Horas Pico Invierno)</label
+            >
+            <input
+              type="number"
+              x-model.number="hsp"
+              id="hsp"
+              step="0.1"
+              min="1"
+              class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
+              placeholder="3.5"
+            />
+            <p class="text-xs text-gray-500 mt-1">
+              Usar el valor más bajo (invierno).
+            </p>
+          </div>
+          <div>
+            <label for="dod" class="block text-sm font-medium text-gray-700"
+              >DOD (Prof. Descarga)</label
+            >
+            <input
+              type="number"
+              x-model.number="dod"
+              id="dod"
+              step="0.05"
+              min="0.1"
+              max="1"
+              class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 border"
+              placeholder="0.5"
+            />
+            <p class="text-xs text-gray-500 mt-1">
+              Ej: 0.5 (AGM/Gel), 0.8 (Litio).
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="mb-10 p-4 border rounded-lg">
+        <h2 class="text-2xl font-bold text-gray-700 mb-5 flex items-center">
+          <span class="material-icons text-orange-500 mr-2">lightbulb</span
+          >Consumos Diarios
+        </h2>
+
+        <div
+          class="hidden md:grid md:grid-cols-6 gap-3 font-semibold text-gray-600 pb-2 border-b mb-3"
+        >
+          <div class="col-span-2">Dispositivo</div>
+          <div>Potencia (W)</div>
+          <div>Uso Diario (h)</div>
+          <div>¿Usa Inversor?</div>
+          <div>Acción</div>
+        </div>
+
+        <template x-for="(device, index) in dispositivos" :key="index">
+          <div
+            class="grid grid-cols-1 md:grid-cols-6 gap-3 mb-4 p-3 border rounded-lg bg-white shadow-sm items-center"
+          >
+            <div class="col-span-1 md:col-span-2">
+              <label class="block text-xs font-medium text-gray-500 md:hidden"
+                >Dispositivo</label
+              >
+              <input
+                type="text"
+                x-model="device.nombre"
+                class="w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm"
+                placeholder="Nevera, Bombilla, TV"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-gray-500 md:hidden"
+                >Potencia (W)</label
+              >
+              <input
+                type="number"
+                x-model.number="device.consumo"
+                min="1"
+                class="w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm"
+                placeholder="50"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-gray-500 md:hidden"
+                >Uso Diario (h)</label
+              >
+              <input
+                type="number"
+                x-model.number="device.tiempoUso"
+                step="0.5"
+                min="0.5"
+                max="24"
+                class="w-full rounded-md border-gray-300 shadow-sm p-2 border text-sm"
+                placeholder="4"
+              />
+            </div>
+
+            <div class="flex items-center space-x-2">
+              <label class="text-sm font-medium text-gray-700">Inversor</label>
+              <input
+                type="checkbox"
+                x-model="device.usaInversor"
+                class="h-5 w-5 text-blue-600 rounded border-gray-300"
+              />
+            </div>
+
+            <div class="flex justify-end md:justify-start">
+              <button
+                @click="removerDispositivo(index)"
+                type="button"
+                class="text-red-500 hover:text-red-700 transition duration-150"
+              >
+                <span class="material-icons text-lg">delete</span>
+              </button>
+            </div>
+          </div>
+        </template>
+
+        <div class="mt-4">
+          <button
+            @click="agregarDispositivo()"
+            type="button"
+            class="w-full md:w-auto bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center transition duration-150"
+          >
+            <span class="material-icons mr-2">add_circle</span>Añadir
+            Dispositivo
+          </button>
+          <p class="text-sm text-gray-500 mt-2">
+            Eficiencia del inversor usada:
+            <span x-text="inversorEficiencia * 100"></span>%
+          </p>
+        </div>
+      </section>
+
+      <section class="mt-10 p-4 border rounded-lg bg-blue-50">
+        <h2 class="text-2xl font-bold text-gray-700 mb-5 flex items-center">
+          <span class="material-icons text-blue-600 mr-2">done_all</span
+          >Resultados y Componentes a Comprar
+        </h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="bg-white p-4 rounded-lg shadow-md">
+            <h3 class="text-lg font-semibold mb-3 text-blue-600">
+              🔋 Batería y Energía
+            </h3>
+            <p class="mb-2">
+              <strong>Energía Diaria Requerida:</strong>
+              <span
+                class="text-green-700 font-bold"
+                x-text="resultado.energiaDiaria.toFixed(2)"
+              ></span>
+              Wh
+            </p>
+            <p class="mb-2">
+              <strong>Capacidad Batería Mínima:</strong>
+              <span
+                class="text-green-700 font-bold"
+                x-text="resultado.capacidadBateriaAh.toFixed(2)"
+              ></span>
+              Ah
+            </p>
+            <p class="mb-2">
+              <strong>Capacidad Batería Mínima:</strong>
+              <span
+                class="text-green-700 font-bold"
+                x-text="(resultado.capacidadBateriaAh * voltajeSistema / 1000).toFixed(2)"
+              ></span>
+              kWh
+            </p>
+            <div class="mt-4 p-2 bg-blue-100 rounded">
+              <p class="text-sm font-medium">Recomendación DOD:</p>
+              <p class="text-xs">LiFePO4: 0.8-0.9 | AGM/GEL: 0.5</p>
+            </div>
+          </div>
+
+          <div class="bg-white p-4 rounded-lg shadow-md">
+            <h3 class="text-lg font-semibold mb-3 text-blue-600">
+              🔆 Paneles y Carga
+            </h3>
+            <p class="mb-2">
+              <strong>Potencia Placas (Wp) Mínima:</strong>
+              <span
+                class="text-green-700 font-bold"
+                x-text="resultado.potenciaPlacasWp.toFixed(2)"
+              ></span>
+              Wp
+            </p>
+            <p class="mb-2">
+              <strong>Corriente Máx. Paneles (Imp):</strong>
+              <span
+                class="text-green-700 font-bold"
+                x-text="resultado.corrientePlacas.toFixed(2)"
+              ></span>
+              A
+            </p>
+            <div class="mt-4 p-2 bg-blue-100 rounded">
+              <p class="text-sm font-medium">
+                Controlador de Carga Recomendado:
+              </p>
+              <p class="text-sm font-bold text-gray-800">
+                MPPT de &ge;
+                <span
+                  x-text="(resultado.corrientePlacas * 1.25).toFixed(1)"
+                ></span>
+                A
+              </p>
+            </div>
+          </div>
+
+          <div class="bg-white p-4 rounded-lg shadow-md">
+            <h3 class="text-lg font-semibold mb-3 text-blue-600">
+              ⚡ Inversor y Protecciones
+            </h3>
+            <p class="mb-2">
+              <strong>Potencia Inversor Mínima:</strong>
+              <span
+                class="text-green-700 font-bold"
+                x-text="resultado.potenciaInversorW.toFixed(2)"
+              ></span>
+              W
+            </p>
+            <p class="mb-2">
+              <strong>Máxima Corriente de Inversor:</strong>
+              <span
+                class="text-green-700 font-bold"
+                x-text="resultado.corrienteInversor.toFixed(2)"
+              ></span>
+              A
+            </p>
+            <div class="mt-4 p-2 bg-blue-100 rounded">
+              <p class="text-sm font-medium">
+                Disyuntores DC Recomendados (1.25x):
+              </p>
+              <p class="text-xs">
+                Placas (Controlador): &ge;
+                <span
+                  x-text="(resultado.corrientePlacas * 1.25).toFixed(1)"
+                ></span>
+                A
+              </p>
+              <p class="text-xs">
+                Batería (Inversor): &ge;
+                <span
+                  x-text="(resultado.corrienteInversor * 1.25).toFixed(1)"
+                ></span>
+                A
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 p-4 bg-yellow-100 rounded-lg shadow-inner">
+          <h4
+            class="text-lg font-semibold text-yellow-800 mb-2 flex items-center"
+          >
+            <span class="material-icons mr-2">warning</span>Sección de Cableado
+          </h4>
+          <p class="text-sm text-yellow-800">
+            El cálculo de sección de cable es complejo (depende de la longitud y
+            caída de tensión). Usa la corriente máxima calculada para
+            dimensionar con tablas de cables:
+          </p>
+          <ul class="list-disc ml-5 mt-2 text-sm text-yellow-800">
+            <li>
+              Cable Batería/Inversor: Basado en
+              <span
+                class="font-bold"
+                x-text="resultado.corrienteInversor.toFixed(2)"
+              ></span>
+              A
+            </li>
+            <li>
+              Cable Placas/Controlador: Basado en
+              <span
+                class="font-bold"
+                x-text="resultado.corrientePlacas.toFixed(2)"
+              ></span>
+              A
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <hr class="my-8" />
+
+      <div class="">
+        <h2 class="text-xl font-semibold text-gray-700 mb-3 flex items-center">
+          <span class="material-icons text-blue-500 mr-2">calculate</span
+          >Fórmulas Utilizadas
+        </h2>
+        <div class="formula-box text-gray-800 text-sm">
+          <p>
+            <strong class="text-blue-600">1. Energía Requerida (Wh):</strong>
+            <span class="fraction">
+              <span class="numerator"
+                >Σ(Potencia (W) &times; Horas de Uso (h))</span
+              >
+            </span>
+            <span class="text-xs italic"
+              >(Ajustar por eficiencia del inversor si aplica)</span
+            >
+          </p>
+          <p class="mt-3">
+            <strong class="text-blue-600">2. Batería (Ah):</strong>
+            Capacidad (Ah) =
+            <span class="fraction">
+              <span class="numerator"
+                >Energía Diaria (Wh) &times; Días Autonomía</span
+              >
+              <span class="denominator"
+                >Voltaje Sistema (V) &times; Profundidad de Descarga (DOD)</span
+              >
+            </span>
+          </p>
+          <p class="mt-3">
+            <strong class="text-blue-600">3. Placas (Wp):</strong>
+            Potencia (Wp) =
+            <span class="fraction">
+              <span class="numerator">Energía Diaria (Wh)</span>
+              <span class="denominator"
+                >HSP &times; Factor de Pérdida (0.75)</span
+              >
+            </span>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      function solarCalculator() {
+        return {
+          // --- ENTRADAS GENERALES ---
+          dispositivos: [
+            {
+              nombre: "Bombillas LED",
+              consumo: 10,
+              tiempoUso: 5,
+              usaInversor: false,
+            },
+            {
+              nombre: "Portátil",
+              consumo: 60,
+              tiempoUso: 3,
+              usaInversor: true,
+            },
+          ],
+          voltajeSistema: 12, // 12V, 24V, 48V
+          diasAutonomia: 2,
+          hsp: 3.5, // Horas Solares Pico (invierno)
+          dod: 0.5, // Profundidad de Descarga (0.5 para AGM, 0.8 para Litio)
+          inversorEficiencia: 0.9, // 90%
+          factorPerdidaSistema: 0.75, // 75% (suciedad, cableado, temperatura, etc.)
+
+          // --- RESULTADOS CALCULADOS ---
+          resultado: {
+            energiaDiaria: 0,
+            capacidadBateriaAh: 0,
+            potenciaPlacasWp: 0,
+            potenciaInversorW: 0,
+            corrienteInversor: 0,
+            corrientePlacas: 0,
+          },
+
+          // --- MÉTODOS DE GESTIÓN DE DISPOSITIVOS ---
+          agregarDispositivo() {
+            this.dispositivos.push({
+              nombre: "",
+              consumo: 0,
+              tiempoUso: 0,
+              usaInversor: false,
+            });
+          },
+
+          removerDispositivo(index) {
+            this.dispositivos.splice(index, 1);
+          },
+
+          // --- MÉTODOS DE CÁLCULO ---
+          calcularEnergiaTotal() {
+            let totalWh = 0;
+            let maxCargaSimultanea = 0;
+
+            this.dispositivos.forEach((device) => {
+              if (device.consumo > 0 && device.tiempoUso > 0) {
+                let consumoAjustado = device.consumo;
+
+                // 1. Ajustar por Inversor
+                if (device.usaInversor) {
+                  consumoAjustado = device.consumo / this.inversorEficiencia;
+                }
+
+                // 2. Sumar Energía Diaria (Wh)
+                totalWh += consumoAjustado * device.tiempoUso;
+
+                // 3. Potencia máxima simultánea (para el inversor)
+                // ASUNCIÓN: Todos los dispositivos que usan inversor podrían encenderse a la vez.
+                if (device.usaInversor) {
+                  maxCargaSimultanea += device.consumo; // Usar el consumo real (W) para dimensionar el inversor (Potencia AC)
+                }
+              }
+            });
+
+            // 4. Calcular el Inversor (con Factor de Seguridad 1.25)
+            // La corriente máxima es la potencia AC máxima entre el voltaje DC
+            const potenciaInversor = maxCargaSimultanea * 1.25;
+            const corrienteInversor = potenciaInversor / this.voltajeSistema;
+
+            this.resultado.energiaDiaria = totalWh;
+            this.resultado.potenciaInversorW = potenciaInversor;
+            this.resultado.corrienteInversor = corrienteInversor;
+          },
+
+          calcularBateria() {
+            if (
+              this.voltajeSistema <= 0 ||
+              this.dod <= 0 ||
+              this.diasAutonomia <= 0
+            )
+              return 0;
+
+            // Capacidad (Ah) = (Energía Diaria * Días Autonomía) / (Voltaje * DOD)
+            const capacidadAh =
+              (this.resultado.energiaDiaria * this.diasAutonomia) /
+              (this.voltajeSistema * this.dod);
+            this.resultado.capacidadBateriaAh = capacidadAh;
+          },
+
+          calcularPlacas() {
+            if (this.hsp <= 0 || this.factorPerdidaSistema <= 0) return 0;
+
+            // Potencia Placas (Wp) = Energía Diaria / (HSP * Factor de Pérdida)
+            const potenciaWp =
+              this.resultado.energiaDiaria /
+              (this.hsp * this.factorPerdidaSistema);
+
+            // Corriente (A) = Potencia / Voltaje (simplificado Isc * 1.25)
+            // Aquí se usa Impp de forma simplificada: Potencia / Voltaje del Sistema
+            const corrientePlacas = potenciaWp / this.voltajeSistema;
+
+            this.resultado.potenciaPlacasWp = potenciaWp;
+            this.resultado.corrientePlacas = corrientePlacas;
+          },
+
+          // --- INICIALIZACIÓN Y OBSERVER ---
+          init() {
+            // Ejecutar los cálculos al inicio
+            this.$watch("dispositivos", () => this.calcularTodos());
+            this.$watch("voltajeSistema", () => this.calcularTodos());
+            this.$watch("diasAutonomia", () => this.calcularTodos());
+            this.$watch("hsp", () => this.calcularTodos());
+            this.$watch("dod", () => this.calcularTodos());
+
+            // Cargar cálculos iniciales
+            this.calcularTodos();
+          },
+
+          calcularTodos() {
+            this.calcularEnergiaTotal();
+            this.calcularBateria();
+            this.calcularPlacas();
+          },
+        };
+      }
+    </script>
+
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker
+            .register("sw.js")
+            .then((registration) => {
+              console.log(
+                "Service Worker registrado con éxito:",
+                registration.scope,
+              );
+            })
+            .catch((error) => {
+              console.log("Fallo al registrar el Service Worker:", error);
+            });
+        });
+      }
+    </script>
+  </body>
+</html>
